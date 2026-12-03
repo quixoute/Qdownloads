@@ -43,7 +43,7 @@ def validate_url(url: str, allowed_domains: list[str] | None = None, resolve: bo
         raise InvalidURL("Only http and https URLs are allowed")
     if not host or parsed.username is not None or parsed.password is not None:
         raise InvalidURL("URL must have a hostname and cannot contain credentials")
-    if any(ord(char) < 32 for char in value):
+    if "\\\\" in value or any(ord(char) < 32 for char in value):
         raise InvalidURL("Control characters are not allowed")
     try:
         ascii_host = host.encode("idna").decode("ascii")
