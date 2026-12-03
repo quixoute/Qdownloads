@@ -17,8 +17,6 @@ def _is_public_address(value: str) -> bool:
         address = ipaddress.ip_address(value.split("%", 1)[0])
     except ValueError:
         return False
-    # is_global excludes private, loopback, link-local, reserved, multicast,
-    # unspecified and documentation ranges.
     return address.is_global
 
 
@@ -28,9 +26,7 @@ def _host_is_private(host: str) -> bool:
     except (socket.gaierror, UnicodeError, OSError) as exc:
         raise InvalidURL("Host could not be resolved") from exc
     addresses = {item[4][0] for item in infos}
-    if not addresses or any(not _is_public_address(address) for address in addresses):
-        return True
-    return False
+    return not addresses or any(not _is_public_address(address) for address in addresses)
 
 
 def validate_url(url: str, allowed_domains: list[str] | None = None, resolve: bool = True) -> str:
@@ -40,7 +36,6 @@ def validate_url(url: str, allowed_domains: list[str] | None = None, resolve: bo
     try:
         parsed = urlsplit(value)
         host = (parsed.hostname or "").rstrip(".").lower()
-        # Accessing .port also validates malformed port values.
         _ = parsed.port
     except ValueError as exc:
         raise InvalidURL("Malformed URL") from exc
@@ -55,10 +50,13 @@ def validate_url(url: str, allowed_domains: list[str] | None = None, resolve: bo
     except UnicodeError as exc:
         raise InvalidURL("Invalid hostname") from exc
     if allowed_domains:
-        domains = [d.strip().lower().rstrip(".").encode("idna").decode("ascii") for d in allowed_domains]
+        try:
+            domains = [d.strip().lower().rstrip(".").encode("idna").decode("ascii") for d in allowed_domains]
+        except UnicodeError as exc:
+            raise InvalidURL("Invalid configured allowlist domain") from exc
         if not any(ascii_host == domain or ascii_host.endswith("." + domain) for domain in domains):
             raise InvalidURL("Domain is not in the allowed list")
-    if ascii_host in ("localhost",) or ascii_host.endswith((".local", ".internal", ".localhost")):
+    if ascii_host == "localhost" or ascii_host.endswith((".local", ".internal", ".localhost")):
         raise InvalidURL("Private or local addresses are not allowed")
     try:
         ipaddress.ip_address(ascii_host)
@@ -78,8 +76,8 @@ _UNSAFE = re.compile(r"[^A-Za-z0-9._ -]+")
 
 def safe_filename(name: str, max_len: int = 120) -> str:
     name = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode()
-    name = name.replace("/", " ").replace("\\\\", " ")
+    name = name.replace("/", " ").replace("\\", " ")
     name = _UNSAFE.sub("", name)
-    name = re.sub(r"\\s+", " ", name).strip(" .-")
+    name = re.sub(r"\s+", " ", name).strip(" .-")
     name = name[:max_len].strip(" .-")
     return name or "download"
