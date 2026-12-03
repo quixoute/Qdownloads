@@ -1,4 +1,4 @@
-name: Backend checks
+name: Project checks
 
 on:
   push:
@@ -24,3 +24,15 @@ jobs:
         env:
           PYTHONPATH: backend
         run: python -m pytest -q backend/tests
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install frontend dependencies
+        run: bun install --frozen-lockfile
+      - name: Build frontend
+        run: bun run build
+      - name: Run frontend tests
+        run: bun run test
