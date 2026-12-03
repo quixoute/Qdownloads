@@ -17,8 +17,10 @@ import {
   formatBytes,
   formatDuration,
   getApiBase,
+  getApiKey,
   isValidMediaUrl,
   setApiBase,
+  setApiKey,
   type Job,
   type MediaFormat,
   type MediaInfo,
@@ -75,8 +77,11 @@ function Index() {
   const [online, setOnline] = useState<boolean | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [baseInput, setBaseInput] = useState("");
+  const [apiKeyInput, setApiKeyInput] = useState("");
   const [agreed, setAgreed] = useState(false);
   const esRef = useRef<EventSource | null>(null);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const infoRequestRef = useRef(0);
 
   const refresh = useCallback(async () => {
     try {
@@ -90,8 +95,12 @@ function Index() {
 
   useEffect(() => {
     setBaseInput(getApiBase());
+    setApiKeyInput(getApiKey());
     void refresh();
-    return () => esRef.current?.close();
+    return () => {
+      esRef.current?.close();
+      if (pollRef.current) clearInterval(pollRef.current);
+    };
   }, [refresh]);
 
   // Poll history while anything is running
@@ -103,6 +112,8 @@ function Index() {
 
   const follow = (job: Job) => {
     esRef.current?.close();
+    if (pollRef.current) clearInterval(pollRef.current);
+    pollRef.current = null;
     setCurrent(job);
     const es = new EventSource(api.eventsUrl(job.id));
     esRef.current = es;
@@ -117,16 +128,19 @@ function Index() {
     es.onerror = () => {
       // Fall back to polling if SSE drops
       es.close();
-      const t = setInterval(async () => {
+      if (pollRef.current) clearInterval(pollRef.current);
+      pollRef.current = setInterval(async () => {
         try {
           const j = await api.getJob(job.id);
           setCurrent(j);
           if (!ACTIVE.has(j.status)) {
-            clearInterval(t);
+            if (pollRef.current) clearInterval(pollRef.current);
+            pollRef.current = null;
             void refresh();
           }
         } catch {
-          clearInterval(t);
+          if (pollRef.current) clearInterval(pollRef.current);
+          pollRef.current = null;
         }
       }, 1500);
     };
@@ -136,6 +150,7 @@ function Index() {
     e?.preventDefault();
     setError(null);
     setInfo(null);
+    const requestId = ++infoRequestRef.current;
     if (!isValidMediaUrl(url)) {
       setError("Please paste a valid http(s) link.");
       return;
@@ -143,13 +158,14 @@ function Index() {
     setInfoLoading(true);
     try {
       const data = await api.info(url.trim());
+      if (requestId !== infoRequestRef.current) return;
       setInfo(data);
       setFormat(data.has_video ? "mp4" : "mp3");
       setQuality(data.has_video ? "best" : "192");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not read that link.");
+      if (requestId === infoRequestRef.current) setError(err instanceof Error ? err.message : "Could not read that link.");
     } finally {
-      setInfoLoading(false);
+      if (requestId === infoRequestRef.current) setInfoLoading(false);
     }
   };
 
@@ -188,6 +204,7 @@ function Index() {
 
   const saveBase = () => {
     setApiBase(baseInput);
+    setApiKey(apiKeyInput);
     setBaseInput(getApiBase());
     setOnline(null);
     void refresh();
@@ -240,15 +257,25 @@ function Index() {
             <p className="mt-1 text-sm text-muted-foreground">
               Address of your Qdownloads API (Docker). Default: {DEFAULT_API_BASE}
             </p>
-            <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+            <div className="mt-3 flex flex-col gap-2">
               <input
                 aria-label="API base URL"
                 value={baseInput}
                 onChange={(e) => setBaseInput(e.target.value)}
-                className="min-w-0 flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm outline-hidden focus:ring-2 focus:ring-ring"
+                placeholder="http://localhost:8000"
+                className="min-w-0 rounded-lg border border-input bg-background px-3 py-2 text-sm outline-hidden focus:ring-2 focus:ring-ring"
               />
-              <button onClick={saveBase} className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
-                Save
+              <input
+                aria-label="API key"
+                type="password"
+                autoComplete="current-password"
+                value={apiKeyInput}
+                onChange={(e) => setApiKeyInput(e.target.value)}
+                placeholder="Qdownloads API key"
+                className="min-w-0 rounded-lg border border-input bg-background px-3 py-2 text-sm outline-hidden focus:ring-2 focus:ring-ring"
+              />
+              <button onClick={saveBase} className="self-start rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+                Save settings
               </button>
             </div>
             <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
@@ -275,6 +302,8 @@ function Index() {
               value={url}
               onChange={(e) => {
                 setUrl(e.target.value);
+                infoRequestRef.current += 1;
+                setInfoLoading(false);
                 setInfo(null);
               }}
               className="min-w-0 flex-1 rounded-xl border border-input bg-background px-4 py-3 outline-hidden focus:ring-2 focus:ring-ring"

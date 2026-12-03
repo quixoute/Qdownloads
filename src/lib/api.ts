@@ -31,6 +31,18 @@ export interface Job {
 }
 
 const STORAGE_KEY = "qdownloads.apiBase";
+const API_KEY_STORAGE = "qdownloads.apiKey";
+
+export function getApiKey(): string {
+  if (typeof window === "undefined") return "";
+  return localStorage.getItem(API_KEY_STORAGE) ?? "";
+}
+
+export function setApiKey(value: string) {
+  const key = value.trim();
+  if (key) localStorage.setItem(API_KEY_STORAGE, key);
+  else localStorage.removeItem(API_KEY_STORAGE);
+}
 export const DEFAULT_API_BASE =
   (import.meta.env["VITE_API_BASE_URL"] as string | undefined) ?? "http://localhost:8000";
 
@@ -50,7 +62,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     res = await fetch(`${getApiBase()}${path}`, {
       ...init,
-      headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+      headers: { "Content-Type": "application/json", ...(getApiKey() ? { Authorization: `Bearer ${getApiKey()}` } : {}), ...(init?.headers ?? {}) },
     });
   } catch {
     throw new Error(`Can't reach the downloader at ${getApiBase()}. Is the Docker service running?`);
@@ -81,8 +93,8 @@ export const api = {
       method: "POST",
       body: JSON.stringify(older_than_hours === null ? {} : { older_than_hours }),
     }),
-  fileUrl: (job: Job) => (job.download_url ? `${getApiBase()}${job.download_url}` : null),
-  eventsUrl: (id: string) => `${getApiBase()}/api/jobs/${id}/events`,
+  fileUrl: (job: Job) => (job.download_url ? `${getApiBase()}${job.download_url}?api_key=${encodeURIComponent(getApiKey())}` : null),
+  eventsUrl: (id: string) => `${getApiBase()}/api/jobs/${id}/events?api_key=${encodeURIComponent(getApiKey())}`,
 };
 
 export function isValidMediaUrl(value: string): boolean {
