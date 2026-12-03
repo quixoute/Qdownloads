@@ -17,8 +17,10 @@ import {
   formatBytes,
   formatDuration,
   getApiBase,
+  getApiKey,
   isValidMediaUrl,
   setApiBase,
+  setApiKey,
   type Job,
   type MediaFormat,
   type MediaInfo,
@@ -74,7 +76,8 @@ function Index() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [online, setOnline] = useState<boolean | null>(null);
   const [showSettings, setShowSettings] = useState(false);
-  const [baseInput, setBaseInput] = useState("");\n  const [apiKeyInput, setApiKeyInput] = useState("");
+  const [baseInput, setBaseInput] = useState("");
+  const [apiKeyInput, setApiKeyInput] = useState("");
   const [agreed, setAgreed] = useState(false);
   const esRef = useRef<EventSource | null>(null);
 
@@ -90,6 +93,7 @@ function Index() {
 
   useEffect(() => {
     setBaseInput(getApiBase());
+    setApiKeyInput(getApiKey());
     void refresh();
     return () => esRef.current?.close();
   }, [refresh]);
@@ -188,6 +192,7 @@ function Index() {
 
   const saveBase = () => {
     setApiBase(baseInput);
+    setApiKey(apiKeyInput);
     setBaseInput(getApiBase());
     setOnline(null);
     void refresh();
