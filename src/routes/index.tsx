@@ -80,6 +80,8 @@ function Index() {
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [agreed, setAgreed] = useState(false);
   const esRef = useRef<EventSource | null>(null);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const infoRequestRef = useRef(0);
 
   const refresh = useCallback(async () => {
     try {
@@ -95,7 +97,10 @@ function Index() {
     setBaseInput(getApiBase());
     setApiKeyInput(getApiKey());
     void refresh();
-    return () => esRef.current?.close();
+    return () => {
+      esRef.current?.close();
+      if (pollRef.current) clearInterval(pollRef.current);
+    };
   }, [refresh]);
 
   // Poll history while anything is running
@@ -107,6 +112,8 @@ function Index() {
 
   const follow = (job: Job) => {
     esRef.current?.close();
+    if (pollRef.current) clearInterval(pollRef.current);
+    pollRef.current = null;
     setCurrent(job);
     const es = new EventSource(api.eventsUrl(job.id));
     esRef.current = es;
@@ -121,16 +128,19 @@ function Index() {
     es.onerror = () => {
       // Fall back to polling if SSE drops
       es.close();
-      const t = setInterval(async () => {
+      if (pollRef.current) clearInterval(pollRef.current);
+      pollRef.current = setInterval(async () => {
         try {
           const j = await api.getJob(job.id);
           setCurrent(j);
           if (!ACTIVE.has(j.status)) {
-            clearInterval(t);
+            if (pollRef.current) clearInterval(pollRef.current);
+            pollRef.current = null;
             void refresh();
           }
         } catch {
-          clearInterval(t);
+          if (pollRef.current) clearInterval(pollRef.current);
+          pollRef.current = null;
         }
       }, 1500);
     };
@@ -140,6 +150,7 @@ function Index() {
     e?.preventDefault();
     setError(null);
     setInfo(null);
+    const requestId = ++infoRequestRef.current;
     if (!isValidMediaUrl(url)) {
       setError("Please paste a valid http(s) link.");
       return;
@@ -147,13 +158,14 @@ function Index() {
     setInfoLoading(true);
     try {
       const data = await api.info(url.trim());
+      if (requestId !== infoRequestRef.current) return;
       setInfo(data);
       setFormat(data.has_video ? "mp4" : "mp3");
       setQuality(data.has_video ? "best" : "192");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not read that link.");
+      if (requestId === infoRequestRef.current) setError(err instanceof Error ? err.message : "Could not read that link.");
     } finally {
-      setInfoLoading(false);
+      if (requestId === infoRequestRef.current) setInfoLoading(false);
     }
   };
 
@@ -290,6 +302,8 @@ function Index() {
               value={url}
               onChange={(e) => {
                 setUrl(e.target.value);
+                infoRequestRef.current += 1;
+                setInfoLoading(false);
                 setInfo(null);
               }}
               className="min-w-0 flex-1 rounded-xl border border-input bg-background px-4 py-3 outline-hidden focus:ring-2 focus:ring-ring"
