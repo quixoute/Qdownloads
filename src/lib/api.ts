@@ -93,8 +93,8 @@ export const api = {
       method: "POST",
       body: JSON.stringify(older_than_hours === null ? {} : { older_than_hours }),
     }),
-  fileUrl: (job: Job) => (job.download_url ? `${getApiBase()}${job.download_url}` : null),
-  eventsUrl: (id: string) => `${getApiBase()}/api/jobs/${id}/events`,
+  fileUrl: (job: Job) => (job.download_url ? `${getApiBase()}${job.download_url}?api_key=${encodeURIComponent(getApiKey())}` : null),
+  eventsUrl: (id: string) => `${getApiBase()}/api/jobs/${id}/events?api_key=${encodeURIComponent(getApiKey())}`,
 };
 
 export function isValidMediaUrl(value: string): boolean {
