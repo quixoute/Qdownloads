@@ -74,7 +74,7 @@ function Index() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [online, setOnline] = useState<boolean | null>(null);
   const [showSettings, setShowSettings] = useState(false);
-  const [baseInput, setBaseInput] = useState("");
+  const [baseInput, setBaseInput] = useState("");\n  const [apiKeyInput, setApiKeyInput] = useState("");
   const [agreed, setAgreed] = useState(false);
   const esRef = useRef<EventSource | null>(null);
 
@@ -240,15 +240,25 @@ function Index() {
             <p className="mt-1 text-sm text-muted-foreground">
               Address of your Qdownloads API (Docker). Default: {DEFAULT_API_BASE}
             </p>
-            <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+            <div className="mt-3 flex flex-col gap-2">
               <input
                 aria-label="API base URL"
                 value={baseInput}
                 onChange={(e) => setBaseInput(e.target.value)}
-                className="min-w-0 flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm outline-hidden focus:ring-2 focus:ring-ring"
+                placeholder="http://localhost:8000"
+                className="min-w-0 rounded-lg border border-input bg-background px-3 py-2 text-sm outline-hidden focus:ring-2 focus:ring-ring"
               />
-              <button onClick={saveBase} className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
-                Save
+              <input
+                aria-label="API key"
+                type="password"
+                autoComplete="current-password"
+                value={apiKeyInput}
+                onChange={(e) => setApiKeyInput(e.target.value)}
+                placeholder="Qdownloads API key"
+                className="min-w-0 rounded-lg border border-input bg-background px-3 py-2 text-sm outline-hidden focus:ring-2 focus:ring-ring"
+              />
+              <button onClick={saveBase} className="self-start rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+                Save settings
               </button>
             </div>
             <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
