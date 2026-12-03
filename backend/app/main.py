@@ -5,7 +5,6 @@ import asyncio
 import hmac
 import json
 import os
-import secrets
 import shutil
 import threading
 import time
@@ -71,6 +70,7 @@ app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["G
                    allow_headers=["Authorization", "Content-Type"])
 executor = ThreadPoolExecutor(max_workers=MAX_WORKERS, thread_name_prefix="qdownloads")
 lock = threading.RLock()
+save_lock = threading.Lock()
 jobs: dict[str, dict] = {}
 rate_lock = threading.Lock()
 rate_events: dict[str, deque[float]] = defaultdict(deque)
@@ -81,7 +81,7 @@ async def protect_api(request: Request, call_next):
     if request.url.path == "/api/health":
         return await call_next(request)
     supplied = request.headers.get("authorization", "")
-    if request.url.path.endswith("/events") and not supplied:
+    if (request.url.path.endswith("/events") or request.url.path.endswith("/file")) and not supplied:
         supplied = f"Bearer {request.query_params.get('api_key', '')}"
     expected = f"Bearer {API_KEY}"
     if not hmac.compare_digest(supplied, expected):
