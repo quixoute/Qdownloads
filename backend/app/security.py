@@ -63,6 +63,11 @@ def validate_url(url: str, allowed_domains: list[str] | None = None, resolve: bo
         is_ip = True
     except ValueError:
         is_ip = False
+    if not is_ip:
+        labels = ascii_host.split(".")
+        if any(not label or len(label) > 63 or label.startswith("-") or label.endswith("-")
+               or re.fullmatch(r"[a-z0-9-]+", label) is None for label in labels):
+            raise InvalidURL("Invalid hostname")
     if is_ip:
         if not _is_public_address(ascii_host):
             raise InvalidURL("Private or local addresses are not allowed")
