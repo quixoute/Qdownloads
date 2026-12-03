@@ -1,0 +1,14 @@
+services:
+  api:
+    build: ./backend
+    container_name: qdownloads-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      - downloads:/downloads
+
+volumes:
+  downloads:
