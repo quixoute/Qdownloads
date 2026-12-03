@@ -78,7 +78,7 @@ rate_events: dict[str, deque[float]] = defaultdict(deque)
 
 @app.middleware("http")
 async def protect_api(request: Request, call_next):
-    if request.url.path == "/api/health":
+    if request.method == "OPTIONS" or request.url.path == "/api/health":
         return await call_next(request)
     supplied = request.headers.get("authorization", "")
     if (request.url.path.endswith("/events") or request.url.path.endswith("/file")) and not supplied:
